@@ -379,7 +379,8 @@ describe("POST /api/admin/events", () => {
     expect(event!.nameQuestion).toBe(postBody.nameQuestion);
     expect(event!.emailQuestion).toBe(postBody.emailQuestion);
     expect(event!.verificationEmail).toBe(postBody.verificationEmail);
-    expect(event!.createdAt).toStrictEqual(event!.updatedAt);
+    // Both default to the current time, but are read from the clock separately.
+    expect(Math.abs(event!.updatedAt.getTime() - event!.createdAt.getTime())).toBeLessThan(100);
     expect(event!.updatedAt.getTime()).toBeGreaterThanOrEqual(Date.now() - 2000);
 
     expect(event!.quotas.length).toBe(createBody.quotas.length);
