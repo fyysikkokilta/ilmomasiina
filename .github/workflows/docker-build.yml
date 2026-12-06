@@ -20,9 +20,6 @@ concurrency:
   group: build-${{ github.ref }}
   cancel-in-progress: false
 
-permissions:
-  contents: read
-
 jobs:
   lint:
     name: Lint & type-check

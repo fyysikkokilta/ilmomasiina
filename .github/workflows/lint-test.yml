@@ -19,9 +19,6 @@ concurrency:
   group: lint-test-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
-permissions:
-  contents: read
-
 # Read-only by default; jobs that publish request more themselves.
 permissions:
   contents: read
