@@ -5,7 +5,9 @@ import { afterAll, beforeAll, beforeEach, expect, RunnerTaskBase, vi } from "vit
 import type { ErrorCode, ErrorResponse } from "@tietokilta/ilmomasiina-models";
 import initApp from "../src/app";
 import setupDatabase, { closeDatabase } from "../src/db";
+import { settingTable } from "../src/db/schema";
 import EmailService from "../src/mail";
+import { Setting } from "../src/models/setting";
 import type { InjectResponse } from "./routes/api";
 import { testUser } from "./testData";
 
@@ -19,6 +21,9 @@ beforeAll(async ({}, suite) => {
     global.db = await setupDatabase();
     // Drop the trigger that prevents deleting payments to allow test data to be reset.
     await global.db.execute(sql`DROP TRIGGER IF EXISTS payment_prevent_delete ON payment`);
+    // Reset settings left by previous runs, as initApp refuses to start if they don't match the environment.
+    await global.db.delete(settingTable);
+    await Setting.createDefaults();
   } else {
     global.db = undefined;
   }

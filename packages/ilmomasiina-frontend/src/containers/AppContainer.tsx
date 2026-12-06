@@ -8,6 +8,7 @@ import Footer from "../components/Footer";
 import Header from "../components/Header";
 import paths from "../paths";
 import PageNotFound from "../routes/404/PageNotFound";
+import ApplyBranding from "./ApplyBranding";
 
 import "react-toastify/dist/ReactToastify.css";
 import "../styles/app.scss";
@@ -26,6 +27,7 @@ const page = (load: () => Promise<{ default: ComponentType }>) => async () => ({
 
 const Layout = () => (
   <>
+    <ApplyBranding />
     <Suspense>
       <RenewLogin />
     </Suspense>
@@ -70,6 +72,7 @@ const router = createBrowserRouter([
       { path: paths.adminInitialSetup, lazy: page(() => import("../routes/InitialSetup")) },
       { path: paths.adminEventsList, lazy: page(() => import("../routes/AdminEventsList")) },
       { path: paths.adminUsersList, lazy: page(() => import("../routes/AdminUsers")) },
+      { path: paths.adminSettings, lazy: page(() => import("../routes/AdminSettings")) },
       { path: paths.adminEditEvent(":id"), lazy: page(() => import("../routes/Editor")) },
       {
         path: paths.adminCopyEvent(":id"),

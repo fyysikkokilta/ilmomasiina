@@ -1,9 +1,11 @@
 import { useEffect } from "react";
 
-import branding from "../branding";
+import { useBranding } from "../modules/settings";
 
 export default function useBrandedDocumentTitle(title: string | undefined) {
+  const { headerTitleShort, headerTitle } = useBranding();
+  const brand = headerTitleShort || headerTitle;
   useEffect(() => {
-    document.title = title ? `${title} - ${branding.headerTitleShort}` : branding.headerTitleShort;
-  }, [title]);
+    document.title = title ? `${title} - ${brand}` : brand;
+  }, [title, brand]);
 }

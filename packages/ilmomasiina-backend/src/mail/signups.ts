@@ -1,13 +1,14 @@
 import moment from "moment-timezone";
 
 import { SignupStatus } from "@tietokilta/ilmomasiina-models";
-import EmailService, { ConfirmationMailParams, PaymentMailParams, QueueMailParams } from ".";
+import EmailService, { ConfirmationMailParams, getLanguage, PaymentMailParams, QueueMailParams } from ".";
 import config, { editSignupUrl } from "../config";
 import { getDb } from "../db";
 import i18n from "../i18n";
 import { getPaymentStatuses, Payment } from "../models/payment";
 import { effectivePaymentStatus, Signup } from "../models/signup";
 import { generateToken } from "../routes/signups/editTokens";
+import { getTimezone } from "../settings";
 
 /**
  * In test mode, we want to "send" emails synchronously so that we can verify the mock emails.
@@ -36,19 +37,25 @@ const getQuotaWithEvent = (signup: Pick<Signup, "quotaId">) =>
 
 type MailedSignup = Pick<Signup, "id" | "quotaId" | "email" | "language" | "price" | "manualPaymentStatus">;
 
+async function formatDate(date: Date | null, lng: string): Promise<string | null> {
+  if (!date) return null;
+  const dateFormat = i18n.t("dateFormat.general", { lng });
+  return moment(date)
+    .tz(await getTimezone())
+    .format(dateFormat);
+}
+
 /** Fetches information necessary for a "promoted from queue" email and sends it. */
 export const sendPromotedFromQueueMail = sendSynchronouslyInTest(async (signup: MailedSignup) => {
   if (!signup.email) return; // Nowhere to send email to
-
-  const lang = signup.language ?? config.defaultLanguage;
 
   const payments = await getPaymentStatuses(signup.id);
   const quota = await getQuotaWithEvent(signup);
   if (!quota || !quota.event) return; // Quota or event soft deleted
   const { event } = quota;
 
-  const dateFormat = i18n.t("dateFormat.general", { lng: lang });
-  const date = event.date && moment(event.date).tz(config.timezone).format(dateFormat);
+  const lang = await getLanguage(signup.language);
+  const date = await formatDate(event.date, lang);
 
   const editToken = generateToken(signup.id);
   const signupLink = editSignupUrl({ id: signup.id, editToken, lang, frontend: event.preferredFrontend });
@@ -68,8 +75,6 @@ export const sendSignupConfirmationMail = sendSynchronouslyInTest(
   async (signup: Signup, type: ConfirmationMailParams["type"], admin: boolean) => {
     if (!signup.email) return;
 
-    const lang = signup.language ?? config.defaultLanguage;
-
     const db = getDb();
     const payments = await getPaymentStatuses(signup.id);
     const answers = await db.query.answer.findMany({
@@ -82,6 +87,8 @@ export const sendSignupConfirmationMail = sendSynchronouslyInTest(
       where: { eventId: event.id, deletedAt: { isNull: true } },
       orderBy: { order: "asc" },
     });
+
+    const lang = await getLanguage(signup.language);
 
     const locale = Object.hasOwn(event.languages, lang) ? event.languages[lang] : undefined;
     const localeQuestions = locale?.questions ?? questions;
@@ -98,8 +105,7 @@ export const sendSignupConfirmationMail = sendSynchronouslyInTest(
         answer: Array.isArray(answer!.answer) ? answer!.answer.join(", ") : answer!.answer,
       }));
 
-    const dateFormat = i18n.t("dateFormat.general", { lng: lang });
-    const date = event.date && moment(event.date).tz(config.timezone).format(dateFormat);
+    const date = await formatDate(event.date, lang);
 
     const editToken = generateToken(signup.id);
     const signupLink = editSignupUrl({ id: signup.id, editToken, lang, frontend: event.preferredFrontend });
@@ -127,12 +133,11 @@ export const sendPaymentConfirmationMail = sendSynchronouslyInTest(async (paymen
   const signup = await getDb().query.signup.findFirst({ where: { id: payment.signupId } });
   if (!signup || !signup.email) return;
 
-  const lang = signup.language ?? config.defaultLanguage;
-
   const quota = await getQuotaWithEvent(signup);
   if (!quota || !quota.event) return; // Quota or event soft deleted
   const { event } = quota;
 
+  const lang = await getLanguage(signup.language);
   const editToken = generateToken(signup.id);
   const signupLink = editSignupUrl({ id: signup.id, editToken, lang, frontend: event.preferredFrontend });
 

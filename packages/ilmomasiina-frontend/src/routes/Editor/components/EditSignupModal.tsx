@@ -17,6 +17,7 @@ import { QuotaID } from "@tietokilta/ilmomasiina-models";
 import FieldRow from "../../../components/FieldRow";
 import type { TKey } from "../../../i18n";
 import type { EditorEvent, EditorSignup } from "../../../modules/editor/types";
+import { useCurrency } from "../../../modules/settings";
 import useStore from "../../../modules/store";
 import useEvent from "../../../utils/useEvent";
 import useNow from "../../../utils/useNow";
@@ -83,7 +84,7 @@ const EditSignupModalBody = ({ handleSubmit, submitting }: FormRenderProps<Signu
       </Modal.Body>
       <Modal.Footer>
         {submitting && <Spinner animation="border" />}
-        <Button variant="muted" onClick={signupEditCanceled} disabled={submitting}>
+        <Button variant="link" onClick={signupEditCanceled} disabled={submitting}>
           {t("editor.editSignup.action.cancel")}
         </Button>
         <Button variant="primary" type="submit" disabled={submitting}>
@@ -97,6 +98,7 @@ const EditSignupModalBody = ({ handleSubmit, submitting }: FormRenderProps<Signu
 const EditSignupModal = () => {
   const { editedSignup, saveSignup, signupEditCanceled } = useStore((state) => state.editor);
   const { values } = useFormState<EditorEvent>();
+  const currency = useCurrency();
   const { t } = useTranslation();
   // Placeholder creation time for the mock signup, fixed when the modal mounts.
   const now = useNow(60 * 1000);
@@ -111,7 +113,7 @@ const EditSignupModal = () => {
       position: null,
       confirmed: false,
       price: 0,
-      currency: CURRENCY,
+      currency,
       products: [],
       paymentStatus: null,
       deletedAt: null,
@@ -138,7 +140,7 @@ const EditSignupModal = () => {
       canEditNameAndEmail: true,
       canEditPaidQuestions: true,
     };
-  }, [values, editedSignup, now]);
+  }, [values, editedSignup, now, currency]);
 
   const initialValues = useMemo(() => editedSignup && signupToFormData(editedSignup), [editedSignup]);
 

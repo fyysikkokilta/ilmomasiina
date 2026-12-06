@@ -163,12 +163,13 @@ describe("GET /api/admin/events/:id", () => {
   });
 
   test("always returns signups with full data", async () => {
-    const event = await testEvent({ quotaCount: 3 }, { signupsPublic: false });
+    // Enable payments and confirm signups, so that signups always have a price (quota prices are nonzero).
+    const event = await testEvent({ quotaCount: 3 }, { signupsPublic: false, payments: PaymentMode.MANUAL });
     await getDb()
       .update(questionTable)
       .set({ public: false, required: true })
       .where(eq(questionTable.eventId, event.id));
-    await testSignups({ event, count: 10, overrides: { namePublic: false } });
+    await testSignups({ event, count: 10, confirmed: true, overrides: { namePublic: false } });
     await fetchSignups(event);
 
     const [data] = await fetchAdminEventDetails(event);

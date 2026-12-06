@@ -6,9 +6,11 @@ import { I18nextProvider } from "react-i18next";
 import inline from "web-resource-inliner";
 
 import config from "../config";
-import i18n from "../i18n";
+import i18n, { isKnownLanguage } from "../i18n";
 import type { Event } from "../models/event";
 import { eventAsICalCached, isICalExportable } from "../routes/ical";
+import { getBranding, getDefaultLanguage } from "../settings";
+import Layout from "./components/Layout";
 import mailTransporter, { AbstractMailAttachment } from "./config";
 import Confirmation, { ConfirmationMailParams } from "./templates/Confirmation";
 import NewUser, { CredentialsMailParams } from "./templates/NewUser";
@@ -25,8 +27,13 @@ const DOCTYPE =
 
 async function renderEmail(element: ReactElement, language: string): Promise<string> {
   const i18nInstance = i18n.cloneInstance({ lng: language });
+  const branding = await getBranding();
 
-  const wrapped = <I18nextProvider i18n={i18nInstance}>{element}</I18nextProvider>;
+  const wrapped = (
+    <I18nextProvider i18n={i18nInstance}>
+      <Layout branding={branding}>{element}</Layout>
+    </I18nextProvider>
+  );
   const html = renderToStaticMarkup(wrapped);
   const withDoctype = `${DOCTYPE}\n${html}`;
 
@@ -46,8 +53,8 @@ async function renderEmail(element: ReactElement, language: string): Promise<str
   });
 }
 
-function getLanguage(language: string | null): string {
-  return language || config.defaultLanguage;
+export async function getLanguage(language: string | null): Promise<string> {
+  return isKnownLanguage(language) ? language : getDefaultLanguage();
 }
 
 /** Creates an invite.ics attachment for the event, or returns null if the event has no start date. */
@@ -57,7 +64,7 @@ async function createICalAttachment(event: Event, lang: string): Promise<Abstrac
   try {
     return {
       filename: "invite.ics",
-      content: await eventAsICalCached({ event, lang }),
+      content: await eventAsICalCached({ event, lang, calName: (await getBranding()).icalCalendarName }),
       contentType: "text/calendar; charset=utf-8; method=PUBLISH",
     };
   } catch (error) {
@@ -82,7 +89,7 @@ const EmailService = {
 
   sendConfirmationMail: async (to: string, language: string | null, params: ConfirmationMailParams) => {
     try {
-      const lng = getLanguage(language);
+      const lng = await getLanguage(language);
       const subject = i18n.t(`emails.confirmation.${params.type}.subject`, { lng, event: params.event.title });
       const html = await renderEmail(<Confirmation {...params} />, lng);
 
@@ -96,7 +103,7 @@ const EmailService = {
 
   sendPaymentConfirmationMail: async (to: string, language: string | null, params: PaymentMailParams) => {
     try {
-      const lng = getLanguage(language);
+      const lng = await getLanguage(language);
       const subject = i18n.t("emails.payment.subject", { lng, event: params.event.title });
       const html = await renderEmail(<Payment {...params} />, lng);
       await EmailService.send(to, subject, html);
@@ -107,7 +114,7 @@ const EmailService = {
 
   sendNewUserMail: async (to: string, language: string | null, params: CredentialsMailParams) => {
     try {
-      const lng = getLanguage(language);
+      const lng = await getLanguage(language);
       const subject = i18n.t("emails.newUser.subject", { lng });
       const html = await renderEmail(<NewUser {...params} />, lng);
       await EmailService.send(to, subject, html);
@@ -118,7 +125,7 @@ const EmailService = {
 
   sendResetPasswordMail: async (to: string, language: string | null, params: CredentialsMailParams) => {
     try {
-      const lng = getLanguage(language);
+      const lng = await getLanguage(language);
       const subject = i18n.t("emails.resetPassword.subject", { lng });
       const html = await renderEmail(<ResetPassword {...params} />, lng);
       await EmailService.send(to, subject, html);
@@ -129,7 +136,7 @@ const EmailService = {
 
   sendPromotedFromQueueMail: async (to: string, language: string | null, params: QueueMailParams) => {
     try {
-      const lng = getLanguage(language);
+      const lng = await getLanguage(language);
       const subject = i18n.t("emails.queueMail.subject", { lng, event: params.event.title });
       const html = await renderEmail(<QueueMail {...params} />, lng);
       await EmailService.send(to, subject, html);

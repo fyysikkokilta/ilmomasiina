@@ -4,6 +4,7 @@ import { createEvent, createEvents, DateArray, EventAttributes } from "ics";
 import config, { eventDetailsUrl } from "../../config";
 import { getDb } from "../../db";
 import { Event, userEventFilter } from "../../models/event";
+import { getBranding, getDefaultLanguage } from "../../settings";
 import createCache from "../../util/cache";
 
 function dateToArray(date: Date) {
@@ -33,11 +34,11 @@ export function isICalExportable(event: Event): event is ICalExportableEvent {
 }
 
 /** Builds iCalendar attributes for an event, using the event's version in the given language if it has one. */
-export function icsAttrsFromEvent(event: ICalExportableEvent, lang: string = config.defaultLanguage): EventAttributes {
+export function icsAttrsFromEvent(event: ICalExportableEvent, lang: string, calName: string): EventAttributes {
   // Empty fields in a language version fall back to the event's default language.
   const locale = Object.hasOwn(event.languages, lang) ? event.languages[lang] : undefined;
   return {
-    calName: config.icalCalendarName,
+    calName,
     uid: `${event.id}@${uidDomain}`,
     start: dateToArray(event.date),
     startInputType: "utc",
@@ -58,9 +59,9 @@ export const eventAsICalCached = createCache({
   allowTesting: true,
   logName: "eventAsICalCached",
   // updatedAt changes with every save of the event, so an edited event never gets a stale file.
-  formatKey: ({ event, lang }) => `${event.id}:${lang}:${event.updatedAt.getTime()}`,
-  async get({ event, lang }: { event: ICalExportableEvent; lang: string }) {
-    const { error, value } = createEvent(icsAttrsFromEvent(event, lang));
+  formatKey: ({ event, lang, calName }) => `${event.id}:${lang}:${event.updatedAt.getTime()}:${calName}`,
+  async get({ event, lang, calName }: { event: ICalExportableEvent; lang: string; calName: string }) {
+    const { error, value } = createEvent(icsAttrsFromEvent(event, lang, calName));
     if (error != null) throw new Error(`Failed to generate iCalendar: ${error}`);
     if (value == null) throw new Error("Failed to generate iCalendar");
     return value;
@@ -82,7 +83,12 @@ export async function eventsAsICal() {
     orderBy: { date: "asc", registrationEndDate: "asc", title: "asc" },
   });
 
-  const { error, value } = createEvents(events.filter(isICalExportable).map((event) => icsAttrsFromEvent(event)));
+  const { icalCalendarName } = await getBranding();
+  const defaultLanguage = await getDefaultLanguage();
+
+  const { error, value } = createEvents(
+    events.filter(isICalExportable).map((event) => icsAttrsFromEvent(event, defaultLanguage, icalCalendarName)),
+  );
 
   if (error != null) throw new Error(`Failed to generate iCalendar: ${error}`);
   if (value == null) throw new Error("Failed to generate iCalendar");

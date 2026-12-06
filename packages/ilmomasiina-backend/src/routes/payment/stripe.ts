@@ -11,6 +11,7 @@ import { sendPaymentConfirmationMail } from "../../mail/signups";
 import { databaseErrorCode, RAISE_EXCEPTION } from "../../models/errors";
 import { ACTIVE_PAYMENT_STATUSES, Payment } from "../../models/payment";
 import type { Signup } from "../../models/signup";
+import { getDefaultLanguage } from "../../settings";
 import { generateToken } from "../signups/editTokens";
 import { OnlinePaymentsDisabled, PaymentInProgress, PaymentRateLimited, SignupAlreadyPaid } from "./errors";
 
@@ -39,7 +40,7 @@ export async function createCheckoutSession(
   const stripe = getStripe();
 
   // TODO: This should come from the Payment to allow idempotent retries.
-  const language = signup.language ?? config.defaultLanguage;
+  const language = signup.language ?? (await getDefaultLanguage());
   const editToken = generateToken(signup.id);
   const returnUrl = completePaymentUrl({ id: signup.id, editToken, lang: language, frontend });
 
