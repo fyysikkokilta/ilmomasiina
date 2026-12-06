@@ -7,6 +7,7 @@ import {
   index,
   integer,
   json,
+  jsonb,
   pgEnum,
   pgTable,
   serial,
@@ -270,6 +271,12 @@ export const auditLogTable = pgTable("auditlog", {
   ...timestamps,
 });
 
+/** Key-value store for admin-editable settings. See `models/setting.ts`. */
+export const settingTable = pgTable("setting", {
+  key: varchar({ length: 64 }).primaryKey(),
+  value: jsonb().$type<object>().notNull(),
+});
+
 /** All tables, keyed by the names used for `db.query` and relations. */
 export const schema = {
   event: eventTable,
@@ -280,4 +287,5 @@ export const schema = {
   payment: paymentTable,
   user: userTable,
   auditLog: auditLogTable,
+  setting: settingTable,
 };

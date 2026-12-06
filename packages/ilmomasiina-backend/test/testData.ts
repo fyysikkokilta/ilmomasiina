@@ -3,6 +3,7 @@ import { range } from "lodash";
 import moment from "moment";
 
 import { OPTION_QUESTION_TYPES, PaymentMode, QuestionID, QuestionType } from "@tietokilta/ilmomasiina-models";
+import AdminPasswordAuth from "../src/authentication/adminPasswordAuth";
 import config from "../src/config";
 import { getDb } from "../src/db";
 import { answerTable, eventTable, questionTable, quotaTable, signupTable, userTable } from "../src/db/schema";
@@ -21,12 +22,20 @@ export type TestQuota = Quota & { signups?: (Signup & { answers: Answer[] })[] }
 /** An event with its questions and quotas. */
 export type TestEvent = Event & { questions: Question[]; quotas: TestQuota[] };
 
+/** Credentials of the admin user created for each test. Left in the test database after tests, usable for manual testing. */
+export const TEST_ADMIN_EMAIL = "admin@ilmomasiina.test";
+export const TEST_ADMIN_PASSWORD = "test-admin-password";
+
+// Hashing is slow, so only do it once per test file.
+let testAdminPasswordHash: string | undefined;
+
 export async function testUser() {
+  testAdminPasswordHash ??= AdminPasswordAuth.createHash(TEST_ADMIN_PASSWORD);
   const [user] = await getDb()
     .insert(userTable)
     .values({
-      email: faker.internet.email(),
-      password: faker.internet.password(),
+      email: TEST_ADMIN_EMAIL,
+      password: testAdminPasswordHash,
     })
     .returning();
   return user;

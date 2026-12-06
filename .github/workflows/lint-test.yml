@@ -1,4 +1,5 @@
 name: Lint & test
+# CI checks for all code. Reused by docker-build.yml.
 
 on:
   push:
@@ -7,6 +8,19 @@ on:
     branches: [dev]
     types: [synchronize, opened, reopened, ready_for_review]
   workflow_call:
+    inputs:
+      skip-docker:
+        description: "Whether to skip building the Docker image"
+        type: boolean
+        default: false
+
+# Cancel stale pull_request runs.
+concurrency:
+  group: lint-test-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
 
 # Read-only by default; jobs that publish request more themselves.
 permissions:
@@ -110,3 +124,22 @@ jobs:
           DB_PASSWORD: testpass
           DB_DATABASE: testdb
           THIS_IS_A_TEST_DB_AND_CAN_BE_WIPED: 1
+
+  docker:
+    # Builds the image similar to docker-build.yml without pushing.
+    name: Test Docker build
+    if: ${{ !inputs.skip-docker && (github.event_name != 'pull_request' || github.event.pull_request.draft == false) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out the repo
+        uses: actions/checkout@v7
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Build image
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          push: false

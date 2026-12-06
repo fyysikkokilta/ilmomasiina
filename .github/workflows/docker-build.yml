@@ -1,17 +1,10 @@
 name: Build & deploy
+# Build Docker image and NPM packages, push to GitHub Packages and NPM, and deploy to Azure App Service.
+# npm trusted publishing is tied to this file's name; don't rename it blindly.
 
 env:
   # Change this to upload the built image to your own organization.
   docker_tag: "ghcr.io/fyysikkokilta/ilmomasiina"
-
-  # Change these to customize your build.
-  branding_header_title_text: "FK-Ilmomasiina"
-  branding_header_title_text_short: "FK-Ilmo"
-  branding_footer_gdpr_text: "Tietosuoja/GDPR"
-  branding_footer_gdpr_link: "https://drive.google.com/drive/folders/12VBoHzXG7vEYGul87egYQZ3QN_-CKpBa"
-  branding_footer_home_text: "fyysikkokilta.fi"
-  branding_footer_home_link: "https://fyysikkokilta.fi"
-  branding_login_placeholder_email: "it@fyysikkokilta.fi"
 
 on:
   push:
@@ -22,10 +15,21 @@ on:
 permissions:
   contents: read
 
+# Queue builds for the same branch/tag. The deploy job separately queues all deploys.
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
 jobs:
   lint:
     name: Lint & type-check
     uses: ./.github/workflows/lint-test.yml
+    with:
+      # We'll build the Docker image ourselves, so don't bother.
+      skip-docker: true
 
   docker:
     name: Push Docker image to GitHub Packages
@@ -72,15 +76,7 @@ jobs:
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
-          # Customize your build here
           build-args: |
-            BRANDING_HEADER_TITLE_TEXT=${{ env.branding_header_title_text }}
-            BRANDING_HEADER_TITLE_TEXT_SHORT=${{ env.branding_header_title_text_short }}
-            BRANDING_FOOTER_GDPR_TEXT=${{ env.branding_footer_gdpr_text }}
-            BRANDING_FOOTER_GDPR_LINK=${{ env.branding_footer_gdpr_link }}
-            BRANDING_FOOTER_HOME_TEXT=${{ env.branding_footer_home_text }}
-            BRANDING_FOOTER_HOME_LINK=${{ env.branding_footer_home_link }}
-            BRANDING_LOGIN_PLACEHOLDER_EMAIL=${{ env.branding_login_placeholder_email }}
             VERSION=${{steps.get-version.outputs.version}}
           cache-from: type=registry,ref=ghcr.io/fyysikkokilta/ilmomasiina:buildcache
           cache-to: type=registry,ref=ghcr.io/fyysikkokilta/ilmomasiina:buildcache,mode=max

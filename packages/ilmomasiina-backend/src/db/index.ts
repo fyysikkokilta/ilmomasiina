@@ -7,6 +7,7 @@ import path from "path";
 import { Pool } from "pg";
 
 import config from "../config";
+import { Setting } from "../models/setting";
 import { relations } from "./relations";
 
 const debugLog = debug("app:db");
@@ -80,7 +81,7 @@ async function adoptSequelizeDatabase(database: Db) {
     // Events created before defaultLanguage existed have no value; they used the configured default.
     // A later migration makes the column required.
     await tx.execute(
-      sql`UPDATE "event" SET "defaultLanguage" = ${config.defaultLanguage} WHERE "defaultLanguage" IS NULL`,
+      sql`UPDATE "event" SET "defaultLanguage" = ${config.defaultSettings.defaultLanguage} WHERE "defaultLanguage" IS NULL`,
     );
     await tx.execute(sql`CREATE SCHEMA IF NOT EXISTS ${sql.identifier(MIGRATIONS_SCHEMA)}`);
     // Same table as created by drizzle-orm's migrator.
@@ -169,6 +170,7 @@ export default async function setupDatabase(): Promise<Db> {
 
   try {
     await runMigrations(newDb, newPool);
+    await Setting.createDefaults(newDb);
   } catch (err) {
     await newPool.end();
     throw err;

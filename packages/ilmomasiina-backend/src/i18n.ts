@@ -14,6 +14,11 @@ export const knownLanguages = Object.keys(resources).filter((lang): lang is Know
   Object.hasOwn(resources, lang),
 );
 
+/** Checks that a language has translations available. */
+export function isKnownLanguage(language: string | null): language is KnownLanguage {
+  return (knownLanguages as unknown[]).includes(language);
+}
+
 export { resources as i18nResources };
 
 export default i18n;

@@ -138,14 +138,17 @@ describe("signup confirmation email", () => {
     const localized = { ...event, languages: { en: languageVersion } };
     if (!isICalExportable(localized)) throw new Error("test event should have dates");
 
-    expect(icsAttrsFromEvent(localized, "en")).toMatchObject({
+    expect(icsAttrsFromEvent(localized, "en", "Ilmomasiina")).toMatchObject({
       title: "English title",
       description: "English description",
       location: event.location,
     });
     // Languages without a version use the default texts.
-    expect(icsAttrsFromEvent(localized, "sv")).toMatchObject({ title: event.title, location: event.location });
-    expect(icsAttrsFromEvent(localized)).toMatchObject({ title: event.title });
+    expect(icsAttrsFromEvent(localized, "sv", "Ilmomasiina")).toMatchObject({
+      title: event.title,
+      location: event.location,
+    });
+    expect(icsAttrsFromEvent(localized, "fi", "Ilmomasiina")).toMatchObject({ title: event.title });
   });
 
   test("invite.ics is built once per event and language until the event is edited", async () => {
@@ -155,10 +158,12 @@ describe("signup confirmation email", () => {
     const sameVersion = { ...event, title: "Should not be used" };
     const edited = { ...sameVersion, title: "Edited title", updatedAt: new Date(event.updatedAt.getTime() + 1) };
 
-    const first = await eventAsICalCached({ event, lang: "fi" });
-    expect(await eventAsICalCached({ event: sameVersion, lang: "fi" })).toBe(first);
-    expect(await eventAsICalCached({ event: sameVersion, lang: "en" })).toContain("Should not be used");
-    expect(await eventAsICalCached({ event: edited, lang: "fi" })).toContain("Edited title");
+    const first = await eventAsICalCached({ event, lang: "fi", calName: "Ilmomasiina" });
+    expect(await eventAsICalCached({ event: sameVersion, lang: "fi", calName: "Ilmomasiina" })).toBe(first);
+    expect(await eventAsICalCached({ event: sameVersion, lang: "en", calName: "Ilmomasiina" })).toContain(
+      "Should not be used",
+    );
+    expect(await eventAsICalCached({ event: edited, lang: "fi", calName: "Ilmomasiina" })).toContain("Edited title");
   });
 
   test("invite.ics lasts one hour if the event has no end date", async () => {
@@ -168,7 +173,7 @@ describe("signup confirmation email", () => {
     if (!isICalExportable(event)) throw new Error("test event should have a start date");
 
     const expectedEnd = new Date(event.date.getTime() + 60 * 60 * 1000);
-    expect(icsAttrsFromEvent(event)).toMatchObject({
+    expect(icsAttrsFromEvent(event, "fi", "Ilmomasiina")).toMatchObject({
       end: [
         expectedEnd.getUTCFullYear(),
         expectedEnd.getUTCMonth() + 1,

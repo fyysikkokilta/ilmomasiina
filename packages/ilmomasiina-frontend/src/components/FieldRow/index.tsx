@@ -4,14 +4,7 @@ import identity from "lodash-es/identity";
 import { Col, Form, FormControlProps, Row } from "react-bootstrap";
 import { useField, UseFieldConfig } from "react-final-form";
 
-import { isZodIssue } from "../../utils/convertZodError";
-
-/** Basic unlocalized default formatter for Zod issues. */
-const defaultFormatError = (error: unknown) =>
-  isZodIssue(error)
-    ? error.message
-    : // Errors without a message field are for a nested field and will be shown there.
-      null;
+import useFormErrors from "../../utils/useFormErrors";
 
 type BaseProps = Pick<UseFieldConfig, "type"> & {
   /** The name of the field in the data. */
@@ -30,7 +23,7 @@ type BaseProps = Pick<UseFieldConfig, "type"> & {
   extraFeedback?: ReactNode;
   /** `true` to adjust the vertical alignment of the left column label for checkboxes/radios. */
   checkAlign?: boolean;
-  /** Formats a field error. */
+  /** Formats a field error. Defaults to `useFormErrors`. */
   formatError?: (error: unknown) => ReactNode;
   /** Passed as `label` to the field component. Intended for checkboxes. */
   checkLabel?: ReactNode;
@@ -79,7 +72,7 @@ export default function FieldRow<C extends As = "input">({
   label = "",
   help,
   required = false,
-  formatError = defaultFormatError,
+  formatError,
   extraFeedback,
   checkAlign,
   checkLabel,
@@ -99,7 +92,8 @@ export default function FieldRow<C extends As = "input">({
     ...config,
   });
   const error: unknown = meta.submitError || meta.error;
-  const formattedError = meta.invalid && formatError(error);
+  const defaultFormatError = useFormErrors();
+  const formattedError = meta.invalid && (formatError ?? defaultFormatError)(error);
 
   let field: ReactNode;
   if (children) {
@@ -132,7 +126,7 @@ export default function FieldRow<C extends As = "input">({
           <Form.Text className="text-danger">{formattedError}</Form.Text>
         )}
         {extraFeedback}
-        {help && <Form.Text muted>{help}</Form.Text>}
+        {help && <Form.Text>{help}</Form.Text>}
       </Col>
     </Form.Group>
   );

@@ -8,6 +8,7 @@ import { getSignupsAsList, stringifyAnswer } from "@tietokilta/ilmomasiina-clien
 import type { AdminEventResponse, AdminSignupSchema, QuestionID } from "@tietokilta/ilmomasiina-models";
 import { PaymentMode, SignupStatus } from "@tietokilta/ilmomasiina-models";
 import type { AdminQuotaSignups, AdminSignupWithQuota } from "../../../modules/editor/types";
+import { useTimezone } from "../../../modules/settings";
 
 export function getAnswersFromSignup(event: AdminEventResponse, signup: AdminSignupSchema) {
   const answers: Record<QuestionID, string | string[]> = {};
@@ -63,7 +64,7 @@ export function getSignupsByQuotaForAdminList(event: AdminEventResponse, emails:
 }
 
 /** Returns a formatter for seconds-accurate datetimes like "31.12.2024 23:59:59". */
-function getCsvDateTimeFormatter() {
+function getCsvDateTimeFormatter(timeZone: string) {
   return new Intl.DateTimeFormat("fi-FI", {
     day: "numeric",
     month: "numeric",
@@ -72,7 +73,7 @@ function getCsvDateTimeFormatter() {
     minute: "numeric",
     second: "numeric",
     hour12: false,
-    timeZone: TIMEZONE,
+    timeZone,
   });
 }
 
@@ -83,9 +84,10 @@ export function useConvertSignupsToCSV(
   hasEmails: boolean,
 ): string[][] {
   const { t } = useTranslation();
+  const timezone = useTimezone();
   return useMemo(() => {
     if (!event || !signups) return [];
-    const dateFormat = getCsvDateTimeFormatter();
+    const dateFormat = getCsvDateTimeFormatter(timezone);
     return [
       // Headers
       [
@@ -127,5 +129,5 @@ export function useConvertSignupsToCSV(
         ];
       }),
     ];
-  }, [event, signups, t, hasEmails]);
+  }, [event, signups, t, hasEmails, timezone]);
 }

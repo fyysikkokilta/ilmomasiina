@@ -18,6 +18,7 @@ import {
 import { ErrorCode, SignupPaymentStatus, SignupValidationError } from "@tietokilta/ilmomasiina-models";
 import LinkButton from "../../../components/LinkButton";
 import type { TKey } from "../../../i18n";
+import { useCurrency } from "../../../modules/settings";
 import paths from "../../../paths";
 import { useDurationFormatter } from "../../../utils/dateFormat";
 import { useDecimalPriceFormatter } from "../../../utils/priceFormat";
@@ -37,7 +38,8 @@ type PaymentProps = {
 
 const Payment = ({ disabled, onPay }: PaymentProps) => {
   const { signup, paymentError, canPayOnline, isInQuota } = useEditSignupContext();
-  const formatPrice = useDecimalPriceFormatter(signup?.currency ?? CURRENCY);
+  const currency = useCurrency();
+  const formatPrice = useDecimalPriceFormatter(signup?.currency ?? currency);
   const { t } = useTranslation();
 
   if (!signup) return null;
