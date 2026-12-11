@@ -31,13 +31,7 @@ export async function createUser(params: UserCreateSchema, auditLogger: AuditLog
     })
     .returning();
 
-  await auditLogger(AuditEvent.CREATE_USER, {
-    extra: {
-      id: user.id,
-      email: user.email,
-    },
-    transaction,
-  });
+  await auditLogger(AuditEvent.CREATE_USER, { extra: { id: user.id, email: user.email }, transaction });
 
   return user;
 }

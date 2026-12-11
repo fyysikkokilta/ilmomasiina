@@ -7,11 +7,11 @@ import { useTranslation } from "react-i18next";
 import { PaymentMode } from "@tietokilta/ilmomasiina-models";
 import FieldRow from "../../../components/FieldRow";
 import SelectBox from "../../../components/SelectBox";
-import { EditorEventType } from "../../../modules/editor/types";
+import { EditorDate, EditorEventType } from "../../../modules/editor/types";
 import { useFrontendNames } from "../../../modules/settings";
 import useStore from "../../../modules/store";
 import { useFieldTouched, useFieldValue } from "../../../utils/fieldHooks";
-import DateTimePicker from "./DateTimePicker";
+import DateTimePicker, { dateTimePickerConfig } from "./DateTimePicker";
 import LanguageSelect from "./LanguageSelect";
 import LanguageVersions from "./LanguageVersions";
 import LocalizedFieldRow from "./LocalizedFieldRow";
@@ -82,10 +82,11 @@ const BasicDetailsTab = () => {
   const frontendNames = useFrontendNames();
 
   const eventType = useFieldValue<EditorEventType>("eventType");
-  const date = useFieldValue<Date | null>("date");
-  const endDate = useFieldValue<Date | null>("endDate");
-  const registrationStartDate = useFieldValue<Date | null>("registrationStartDate");
-  const registrationEndDate = useFieldValue<Date | null>("registrationEndDate");
+  const date = useFieldValue<EditorDate>("date");
+  const endDate = useFieldValue<EditorDate>("endDate");
+  const wholeDayEvent = useFieldValue<boolean>("wholeDayEvent");
+  const registrationStartDate = useFieldValue<EditorDate>("registrationStartDate");
+  const registrationEndDate = useFieldValue<EditorDate>("registrationEndDate");
 
   useEffect(() => {
     void loadCategories();
@@ -128,33 +129,45 @@ const BasicDetailsTab = () => {
       />
       {eventType !== EditorEventType.ONLY_SIGNUP && (
         <FieldRow
+          name="wholeDayEvent"
+          label={t("editor.basic.wholeDay")}
+          as={Form.Check}
+          type="checkbox"
+          checkAlign
+          checkLabel={t("editor.basic.wholeDay.check")}
+        />
+      )}
+      {eventType !== EditorEventType.ONLY_SIGNUP && (
+        <FieldRow
           name="date"
-          id="date"
           label={t("editor.basic.startDate")}
           as={DateTimePicker}
-          selectsStart
-          endDate={endDate}
+          config={dateTimePickerConfig}
+          rangeEnd={endDate}
+          dateOnly={wholeDayEvent}
           required
         />
       )}
       {eventType !== EditorEventType.ONLY_SIGNUP && (
         <FieldRow
           name="endDate"
-          id="endDate"
           label={t("editor.basic.endDate")}
-          as={DateTimePicker}
-          selectsEnd
-          startDate={date}
           help={t("editor.basic.endDate.info")}
+          as={DateTimePicker}
+          config={dateTimePickerConfig}
+          rangeStart={date}
+          dateHint={date}
+          dateOnly={wholeDayEvent}
+          required={wholeDayEvent}
         />
       )}
       {eventType !== EditorEventType.ONLY_EVENT && (
         <FieldRow
           name="registrationStartDate"
-          id="registrationStartDate"
           as={DateTimePicker}
-          selectsStart
-          endDate={registrationEndDate}
+          config={dateTimePickerConfig}
+          rangeEnd={registrationEndDate}
+          dateHint={date}
           label={t("editor.basic.registrationStartDate")}
           required
         />
@@ -162,10 +175,10 @@ const BasicDetailsTab = () => {
       {eventType !== EditorEventType.ONLY_EVENT && (
         <FieldRow
           name="registrationEndDate"
-          id="registrationEndDate"
           as={DateTimePicker}
-          selectsEnd
-          startDate={registrationStartDate}
+          config={dateTimePickerConfig}
+          rangeStart={registrationStartDate}
+          dateHint={registrationStartDate ?? date}
           label={t("editor.basic.registrationEndDate")}
           required
         />

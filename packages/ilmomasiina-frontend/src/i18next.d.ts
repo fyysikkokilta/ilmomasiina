@@ -1,5 +1,4 @@
-import { defaultNS } from "./i18n";
-import { i18nResources } from "./locales";
+import { defaultNS, i18nResources } from "./locales";
 
 // Types for allowObjectInHTMLChildren, e.g. <strong>{{ name }}</strong> inside <Trans>.
 import "react-i18next/augment-react";

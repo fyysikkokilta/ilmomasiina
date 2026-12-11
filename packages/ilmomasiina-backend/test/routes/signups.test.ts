@@ -1,12 +1,22 @@
-import { testEvent, testSignups } from "test/testData";
+import { sortBy } from "lodash";
 import { describe, expect, test } from "vitest";
 
-import { PaymentMode, SignupPaymentStatus } from "@tietokilta/ilmomasiina-models";
+import {
+  AuditEvent,
+  EventUpdateBody,
+  PaymentMode,
+  SignupPaymentStatus,
+  SignupStatus,
+} from "@tietokilta/ilmomasiina-models";
 import { getDb } from "../../src/db";
+import { quotaTable, signupTable } from "../../src/db/schema";
 import { sendSignupConfirmationMail } from "../../src/mail/signups";
-import { eventAsICalCached, icsAttrsFromEvent, isICalExportable } from "../../src/routes/ical";
-import { refreshSignupPositionsAndGet } from "../../src/routes/signups/computeSignupPosition";
+import type { Event } from "../../src/models/event";
+import type { Signup } from "../../src/models/signup";
+import { refreshSignupPositions, refreshSignupPositionsAndGet } from "../../src/routes/signups/computeSignupPosition";
 import { generateToken } from "../../src/routes/signups/editTokens";
+import { findAuditLogs, reloadRow, updateRow } from "../db";
+import { testEvent, testSignups } from "../testData";
 import * as api from "./api";
 
 describe("getSignupForEdit", () => {
@@ -96,7 +106,7 @@ describe("getSignupForEdit", () => {
 });
 
 describe("signup confirmation email", () => {
-  test("attaches invite.ics only if event has a start date", async () => {
+  test("attaches invite.ics only if event has start and end dates", async () => {
     const datedEvent = await testEvent({ hasDate: true });
     const [datedSignup] = await testSignups({ event: datedEvent, count: 1, confirmed: true });
     const undatedEvent = await testEvent({ hasDate: false });
@@ -121,71 +131,115 @@ describe("signup confirmation email", () => {
     );
     expect(emailSend).toHaveBeenCalledTimes(2);
   });
+});
 
-  test("invite.ics uses the language version of the event when one exists", async () => {
-    const event = await testEvent({ hasDate: true });
-    const languageVersion = {
-      title: "English title",
-      description: "English description",
-      location: "", // empty fields fall back to the default language
-      price: null,
-      webpageUrl: null,
-      facebookUrl: null,
-      verificationEmail: null,
-      quotas: [],
-      questions: [],
-    };
-    const localized = { ...event, languages: { en: languageVersion } };
-    if (!isICalExportable(localized)) throw new Error("test event should have dates");
-
-    expect(icsAttrsFromEvent(localized, "en", "Ilmomasiina")).toMatchObject({
-      title: "English title",
-      description: "English description",
-      location: event.location,
-    });
-    // Languages without a version use the default texts.
-    expect(icsAttrsFromEvent(localized, "sv", "Ilmomasiina")).toMatchObject({
-      title: event.title,
-      location: event.location,
-    });
-    expect(icsAttrsFromEvent(localized, "fi", "Ilmomasiina")).toMatchObject({ title: event.title });
-  });
-
-  test("invite.ics is built once per event and language until the event is edited", async () => {
-    const event = await testEvent({ hasDate: true });
-    if (!isICalExportable(event)) throw new Error("test event should have dates");
-    // Same id and updatedAt, so these would only differ if the file was rebuilt.
-    const sameVersion = { ...event, title: "Should not be used" };
-    const edited = { ...sameVersion, title: "Edited title", updatedAt: new Date(event.updatedAt.getTime() + 1) };
-
-    const first = await eventAsICalCached({ event, lang: "fi", calName: "Ilmomasiina" });
-    expect(await eventAsICalCached({ event: sameVersion, lang: "fi", calName: "Ilmomasiina" })).toBe(first);
-    expect(await eventAsICalCached({ event: sameVersion, lang: "en", calName: "Ilmomasiina" })).toContain(
-      "Should not be used",
+describe("refreshSignupPositions", () => {
+  /** Creates an event with one quota and 4 confirmed signups, sorted by signup order, and computes positions. */
+  async function eventWithSignups(quotaSize: number, openQuotaSize = 0) {
+    const event = await testEvent(
+      { quotaCount: 1, questionCount: 0, quotaOverrides: { size: quotaSize } },
+      { openQuotaSize, nameQuestion: true, emailQuestion: true },
     );
-    expect(await eventAsICalCached({ event: edited, lang: "fi", calName: "Ilmomasiina" })).toContain("Edited title");
+    const signups = sortBy(await testSignups({ event, count: 4, confirmed: true }), "createdAt");
+    await refreshSignupPositions(event);
+    emailSend.mockClear();
+    return { event, signups };
+  }
+
+  async function statuses(signups: Signup[]) {
+    await Promise.all(signups.map((signup) => reloadRow(signupTable, signup)));
+    return signups.map(({ status, position }) => ({ status, position }));
+  }
+  const inQuota = (position: number) => ({ status: SignupStatus.IN_QUOTA, position });
+  const inOpen = (position: number) => ({ status: SignupStatus.IN_OPEN_QUOTA, position });
+  const inQueue = (position: number) => ({ status: SignupStatus.IN_QUEUE, position });
+
+  async function expectPromoted(event: Event, promoted: Signup[]) {
+    const logs = (await findAuditLogs()).filter((log) => log.action === AuditEvent.PROMOTE_SIGNUP);
+    expect(sortBy(logs, "signupId")).toMatchObject(
+      sortBy(promoted, "id").map((signup) => ({
+        eventId: event.id,
+        eventName: event.title,
+        signupId: signup.id,
+        signupName: `${signup.firstName} ${signup.lastName}`,
+      })),
+    );
+    expect(sortBy(emailSend.mock.calls.map(([to]) => to))).toEqual(sortBy(promoted.map((signup) => signup.email)));
+  }
+
+  /** Changes the size of the event's only quota and/or the open quota via the admin API. */
+  async function updateQuotas(
+    event: Event,
+    { size, ...changes }: Pick<EventUpdateBody, "openQuotaSize" | "moveSignupsToQueue"> & { size?: number },
+  ) {
+    const [before] = await api.fetchAdminEventDetails(event);
+    const [, response] = await api.updateEvent(event, {
+      ...changes,
+      quotas: size === undefined ? undefined : [{ ...before.quotas[0], size }],
+      updatedAt: before.updatedAt,
+    });
+    return response.statusCode;
+  }
+
+  test("does not promote on initial position computation", async () => {
+    const { event, signups } = await eventWithSignups(1);
+    expect(await statuses(signups)).toEqual([inQuota(1), inQueue(1), inQueue(2), inQueue(3)]);
+    await expectPromoted(event, []);
   });
 
-  test("invite.ics lasts one hour if the event has no end date", async () => {
-    const event = await testEvent({ hasDate: true }, { endDate: null });
-    const [signup] = await testSignups({ event, count: 1, confirmed: true });
-    emailSend.mockClear();
-    if (!isICalExportable(event)) throw new Error("test event should have a start date");
+  test("promotes multiple signups when quota grows", async () => {
+    const { event, signups } = await eventWithSignups(1);
 
-    const expectedEnd = new Date(event.date.getTime() + 60 * 60 * 1000);
-    expect(icsAttrsFromEvent(event, "fi", "Ilmomasiina")).toMatchObject({
-      end: [
-        expectedEnd.getUTCFullYear(),
-        expectedEnd.getUTCMonth() + 1,
-        expectedEnd.getUTCDate(),
-        expectedEnd.getUTCHours(),
-        expectedEnd.getUTCMinutes(),
-      ],
-    });
+    expect(await updateQuotas(event, { size: 3 })).toBe(200);
 
-    await sendSignupConfirmationMail(signup, "signup", false);
-    expect(emailSend).toHaveBeenCalledWith(signup.email, expect.any(String), expect.any(String), [
-      expect.objectContaining({ filename: "invite.ics" }),
-    ]);
+    expect(await statuses(signups)).toEqual([inQuota(1), inQuota(2), inQuota(3), inQueue(1)]);
+    await expectPromoted(event, signups.slice(1, 3));
+  });
+
+  test("promotes next signup when one is deleted", async () => {
+    const { event, signups } = await eventWithSignups(1);
+
+    const [, response] = await api.deleteSignupAsAdmin(signups[0].id);
+    expect(response.statusCode).toBe(204);
+    // The route doesn't wait for the queue refresh, but this one is batched with it.
+    await refreshSignupPositions(event);
+
+    expect(await statuses(signups.slice(1))).toEqual([inQuota(1), inQueue(1), inQueue(2)]);
+    await expectPromoted(event, [signups[1]]);
+  });
+
+  test("demotes signups to queue only when allowed", async () => {
+    const { event, signups } = await eventWithSignups(3, 1);
+    const initial = [inQuota(1), inQuota(2), inQuota(3), inOpen(1)];
+    expect(await statuses(signups)).toEqual(initial);
+
+    // Both quota and open quota reductions are refused if they would move signups to queue.
+    expect(await updateQuotas(event, { size: 1 })).toBe(409);
+    expect(await updateQuotas(event, { openQuotaSize: 0 })).toBe(409);
+    const [after] = await api.fetchAdminEventDetails(event);
+    expect(after.quotas[0].size).toBe(3);
+    expect(after.openQuotaSize).toBe(1);
+    expect(await statuses(signups)).toEqual(initial);
+
+    expect(await updateQuotas(event, { size: 1, moveSignupsToQueue: true })).toBe(200);
+    expect(await statuses(signups)).toEqual([inQuota(1), inOpen(1), inQueue(1), inQueue(2)]);
+    await expectPromoted(event, []);
+  });
+
+  test("moves signups between quota and open quota without confirmation", async () => {
+    const { event, signups } = await eventWithSignups(3, 1);
+
+    expect(await updateQuotas(event, { size: 2, openQuotaSize: 2 })).toBe(200);
+    expect(await statuses(signups)).toEqual([inQuota(1), inQuota(2), inOpen(1), inOpen(2)]);
+    await expectPromoted(event, []);
+  });
+
+  test("demotes signups to queue by default outside the editor", async () => {
+    const { event, signups } = await eventWithSignups(3);
+
+    await updateRow(quotaTable, event.quotas[0], { size: 1 });
+    await refreshSignupPositions(event);
+
+    expect(await statuses(signups)).toEqual([inQuota(1), inQueue(1), inQueue(2), inQueue(3)]);
   });
 });

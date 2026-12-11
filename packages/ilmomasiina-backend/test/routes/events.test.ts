@@ -355,7 +355,7 @@ describe("GET /api/events", () => {
 });
 
 describe("eventsAsICal", () => {
-  test("includes events without an end date, but not signup-only events", async () => {
+  test("includes only events with both a start and an end date", async () => {
     const dated = await testEvent({ hasDate: true });
     const noEndDate = await testEvent({ hasDate: true }, { endDate: null });
     const signupOnly = await testEvent({ hasDate: false });
@@ -363,7 +363,7 @@ describe("eventsAsICal", () => {
     const ical = await eventsAsICal();
 
     expect(ical).toContain(`UID:${dated.id}@`);
-    expect(ical).toContain(`UID:${noEndDate.id}@`);
+    expect(ical).not.toContain(`UID:${noEndDate.id}@`);
     expect(ical).not.toContain(`UID:${signupOnly.id}@`);
   });
 });

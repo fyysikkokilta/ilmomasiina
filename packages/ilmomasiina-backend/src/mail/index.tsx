@@ -1,5 +1,6 @@
 import type { ReactElement } from "react";
 
+import { createEvent } from "ics";
 import path from "path";
 import { renderToStaticMarkup } from "react-dom/server";
 import { I18nextProvider } from "react-i18next";
@@ -8,8 +9,8 @@ import inline from "web-resource-inliner";
 import config from "../config";
 import i18n, { isKnownLanguage } from "../i18n";
 import type { Event } from "../models/event";
-import { eventAsICalCached, isICalExportable } from "../routes/ical";
-import { getBranding, getDefaultLanguage } from "../settings";
+import { icsAttrsFromEvent, isICalExportable } from "../routes/ical";
+import { getBranding, getDefaultLanguage, getTimezone } from "../settings";
 import Layout from "./components/Layout";
 import mailTransporter, { AbstractMailAttachment } from "./config";
 import Confirmation, { ConfirmationMailParams } from "./templates/Confirmation";
@@ -57,21 +58,24 @@ export async function getLanguage(language: string | null): Promise<string> {
   return isKnownLanguage(language) ? language : getDefaultLanguage();
 }
 
-/** Creates an invite.ics attachment for the event, or returns null if the event has no start date. */
-async function createICalAttachment(event: Event, lang: string): Promise<AbstractMailAttachment | null> {
+/** Creates an invite.ics attachment for the event, or returns null if the event lacks a start or end date. */
+async function createICalAttachment(event: Event, language: string): Promise<AbstractMailAttachment | null> {
   if (!isICalExportable(event)) return null;
 
-  try {
-    return {
-      filename: "invite.ics",
-      content: await eventAsICalCached({ event, lang, calName: (await getBranding()).icalCalendarName }),
-      contentType: "text/calendar; charset=utf-8; method=PUBLISH",
-    };
-  } catch (error) {
+  const { icalCalendarName } = await getBranding();
+  const timezone = await getTimezone();
+  const { error, value } = createEvent(icsAttrsFromEvent(event, { icalCalendarName, language, timezone }));
+  if (error || !value) {
     // Don't prevent sending the email if the invite fails to generate.
     console.error("Failed to generate iCalendar attachment:", error);
     return null;
   }
+
+  return {
+    filename: "invite.ics",
+    content: value,
+    contentType: "text/calendar; charset=utf-8; method=PUBLISH",
+  };
 }
 
 const EmailService = {

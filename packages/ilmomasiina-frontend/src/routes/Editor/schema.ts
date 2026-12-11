@@ -32,6 +32,12 @@ const questionOptionsSchema = (minLength = 0) =>
       }
     }) satisfies ZodType<EditorQuestion["options"]>;
 
+// The date picker produces a string if the text can't be parsed. This uses refine() instead of only allowing dates,
+// because a type error would stop the checks at the end of editorSchema from running.
+const dateSchema = z
+  .union([z.date(), z.string(), z.null()])
+  .refine((value) => typeof value !== "string", { error: "editor.errors.invalidDate" });
+
 const priceSchema = z
   .number({ error: "editor.errors.invalidPrice" })
   .int({ error: "editor.errors.invalidPrice" })
@@ -60,10 +66,11 @@ const editorSchema: ZodType<EditorEvent> = z
       .max(255)
       .regex(/^[A-Za-z0-9_-]+$/, { error: "editor.errors.invalidSlug" }),
     eventType: z.enum(EditorEventType),
-    date: z.nullable(z.date()),
-    endDate: z.nullable(z.date()),
-    registrationStartDate: z.nullable(z.date()),
-    registrationEndDate: z.nullable(z.date()),
+    date: dateSchema,
+    endDate: dateSchema,
+    wholeDayEvent: z.boolean(),
+    registrationStartDate: dateSchema,
+    registrationEndDate: dateSchema,
     useOpenQuota: z.boolean(),
     openQuotaSize: z.nullable(z.number().min(0)),
     category: z.string().max(255),
@@ -146,6 +153,14 @@ const editorSchema: ZodType<EditorEvent> = z
           received: "null",
         });
       }
+      if (event.wholeDayEvent && !event.endDate) {
+        ctx.addIssue({
+          code: "invalid_type",
+          path: ["endDate"],
+          expected: "date",
+          received: "null",
+        });
+      }
     }
     if (event.eventType !== EditorEventType.ONLY_EVENT) {
       if (!event.registrationStartDate) {
@@ -165,7 +180,7 @@ const editorSchema: ZodType<EditorEvent> = z
         });
       }
     }
-    if (event.date && event.endDate && event.endDate < event.date) {
+    if (event.date instanceof Date && event.endDate instanceof Date && event.endDate < event.date) {
       ctx.addIssue({
         code: "custom",
         message: "editor.errors.dateInverted",
@@ -173,8 +188,8 @@ const editorSchema: ZodType<EditorEvent> = z
       });
     }
     if (
-      event.registrationStartDate &&
-      event.registrationEndDate &&
+      event.registrationStartDate instanceof Date &&
+      event.registrationEndDate instanceof Date &&
       event.registrationEndDate < event.registrationStartDate
     ) {
       ctx.addIssue({

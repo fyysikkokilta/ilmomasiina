@@ -44,6 +44,16 @@ afterAll(async () => {
   }
 });
 
+// Spies are restored before each test (restoreMocks), so recreate them here.
+beforeEach(() => {
+  // Mock email sending: ensure no actual email is sent and allow checking for calls.
+  global.emailSend = vi.spyOn(EmailService, "send").mockImplementation(async () => {});
+  // Allow silencing console logs
+  global.consoleLog = vi.spyOn(console, "log");
+  global.consoleWarn = vi.spyOn(console, "warn");
+  global.consoleError = vi.spyOn(console, "error");
+});
+
 beforeEach(async () => {
   // Ensure deterministic test data.
   faker.seed(133742069);
@@ -58,18 +68,6 @@ beforeEach(async () => {
     // Create a token for the admin.
     global.adminToken = global.server.adminSession.createSession(global.adminUser);
   }
-});
-
-// Mock email sending: ensure no actual email is sent and allow checking for calls.
-beforeAll(() => {
-  global.emailSend = vi.spyOn(EmailService, "send").mockImplementation(async () => {});
-});
-
-// Allow silencing console logs
-beforeAll(() => {
-  global.consoleLog = vi.spyOn(console, "log");
-  global.consoleWarn = vi.spyOn(console, "warn");
-  global.consoleError = vi.spyOn(console, "error");
 });
 
 expect.extend({
