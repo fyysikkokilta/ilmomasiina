@@ -32,10 +32,7 @@ export default async function resetPassword(
         .where(eq(userTable.id, existing.id));
 
       await request.logEvent(AuditEvent.RESET_PASSWORD, {
-        extra: {
-          id: existing.id,
-          email: existing.email,
-        },
+        extra: { id: existing.id, email: existing.email },
         transaction,
       });
 

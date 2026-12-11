@@ -2,7 +2,7 @@ import { maxBy } from "lodash";
 import moment from "moment";
 import { Stripe } from "stripe";
 import { testEvent, testSignups } from "test/testData";
-import { afterEach, beforeAll, beforeEach, describe, expect, Mock, test, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, Mock, test, vi } from "vitest";
 
 import {
   AuditEvent,
@@ -55,44 +55,44 @@ async function mockCheckoutSessionStatusUpdated(
   return auditLog;
 }
 
-beforeAll(() => {
-  // Import the actual payment module to get access to the Stripe client
+beforeEach(() => {
   const stripe = getStripe();
 
-  // Mock the Stripe API methods
-  mockStripeCheckoutSessionCreate = vi.spyOn(stripe.checkout.sessions, "create");
-  mockStripeCheckoutSessionExpire = vi.spyOn(stripe.checkout.sessions, "expire");
-  mockStripeCheckoutSessionRetrieve = vi.spyOn(stripe.checkout.sessions, "retrieve");
-  mockStripeWebhookConstructEvent = vi.spyOn(stripe.webhooks, "constructEvent");
-});
-
-beforeEach(() => {
   // Default mock implementation for creating checkout sessions
-  mockStripeCheckoutSessionCreate.mockImplementation(async () => createMockCheckoutSession());
+  mockStripeCheckoutSessionCreate = vi
+    .spyOn(stripe.checkout.sessions, "create")
+    .mockImplementation(async () => createMockCheckoutSession());
+
   // Default mock implementation for expiring checkout sessions
-  mockStripeCheckoutSessionExpire.mockImplementation(async (sessionId) => {
-    const session = mockCheckoutSessions.get(sessionId);
-    if (!session) {
-      throw new Stripe.errors.StripeInvalidRequestError({ type: "invalid_request_error" });
-    }
-    if (session.status !== "open") {
-      throw new Stripe.errors.StripeInvalidRequestError({ type: "invalid_request_error" });
-    }
-    session.status = "expired";
-    return session as Stripe.Response<Stripe.Checkout.Session>;
-  });
+  mockStripeCheckoutSessionExpire = vi
+    .spyOn(stripe.checkout.sessions, "expire")
+    .mockImplementation(async (sessionId) => {
+      const session = mockCheckoutSessions.get(sessionId);
+      if (!session) {
+        throw new Stripe.errors.StripeInvalidRequestError({ type: "invalid_request_error" });
+      }
+      if (session.status !== "open") {
+        throw new Stripe.errors.StripeInvalidRequestError({ type: "invalid_request_error" });
+      }
+      session.status = "expired";
+      return session as Stripe.Response<Stripe.Checkout.Session>;
+    });
 
   // Default mock implementation for retrieving checkout sessions
-  mockStripeCheckoutSessionRetrieve.mockImplementation(async (sessionId) => {
-    const session = mockCheckoutSessions.get(sessionId);
-    if (!session) {
-      throw new Stripe.errors.StripeInvalidRequestError({ type: "invalid_request_error" });
-    }
-    return session as Stripe.Response<Stripe.Checkout.Session>;
-  });
+  mockStripeCheckoutSessionRetrieve = vi
+    .spyOn(stripe.checkout.sessions, "retrieve")
+    .mockImplementation(async (sessionId) => {
+      const session = mockCheckoutSessions.get(sessionId);
+      if (!session) {
+        throw new Stripe.errors.StripeInvalidRequestError({ type: "invalid_request_error" });
+      }
+      return session as Stripe.Response<Stripe.Checkout.Session>;
+    });
 
   // Default mock implementation for webhook event construction: always pass
-  mockStripeWebhookConstructEvent.mockImplementation((body) => JSON.parse(body as string) as Stripe.Event);
+  mockStripeWebhookConstructEvent = vi
+    .spyOn(stripe.webhooks, "constructEvent")
+    .mockImplementation((body) => JSON.parse(body as string) as Stripe.Event);
 });
 
 /** Creates a test event and signup for the most common payment test cases. */

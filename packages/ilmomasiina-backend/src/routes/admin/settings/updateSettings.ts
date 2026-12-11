@@ -5,6 +5,7 @@ import { AuditEvent } from "@tietokilta/ilmomasiina-models";
 import { getDb } from "../../../db";
 import { changedSettings, prepareSettings, Setting } from "../../../models/setting";
 import { getStoredSettings } from "../../../settings";
+import { eventsAsICalCached } from "../../ical";
 
 /** Replaces the settings. Returns the saved settings. */
 export default async function updateSettings(
@@ -21,12 +22,10 @@ export default async function updateSettings(
     // Log which fields changed. Values are not logged, as images would bloat the audit log.
     const changed = changedSettings(previous, stored);
 
-    await request.logEvent(AuditEvent.EDIT_SETTINGS, {
-      extra: { changed },
-      transaction,
-    });
+    await request.logEvent(AuditEvent.EDIT_SETTINGS, { extra: { changed }, transaction });
   });
   getStoredSettings.invalidate();
+  eventsAsICalCached.invalidate();
   const settings = await getStoredSettings();
 
   reply.status(200);

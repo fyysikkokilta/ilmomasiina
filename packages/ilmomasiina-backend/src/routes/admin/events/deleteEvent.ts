@@ -7,6 +7,7 @@ import { getDb } from "../../../db";
 import { eventTable } from "../../../db/schema";
 import { basicEventInfoCached, eventDetailsForUserCached } from "../../events/getEventDetails";
 import { eventsListForUserCached } from "../../events/getEventsList";
+import { eventsAsICalCached } from "../../ical";
 
 export default async function deleteEvent(
   request: FastifyRequest<{ Params: AdminEventPathParams }>,
@@ -37,6 +38,7 @@ export default async function deleteEvent(
   eventsListForUserCached.invalidate();
   basicEventInfoCached.invalidate();
   eventDetailsForUserCached.invalidate();
+  eventsAsICalCached.invalidate();
 
   response.status(204);
 }

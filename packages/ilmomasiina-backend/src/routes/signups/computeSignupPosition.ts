@@ -74,7 +74,8 @@ async function refreshSignupPositionsInternal(
     .where(and(activeSignupCondition(), eq(quotaTable.eventId, event.id)))
     // Honor creation time, tie-break by random ID in case of same millisecond
     .orderBy(asc(signupTable.createdAt), asc(signupTable.id))
-    .for("update");
+    // Only lock signups. The event lock prevents concurrent refreshes, and locking quotas would block new signups.
+    .for("update", { of: signupTable });
 
   // Assign each signup to a quota or the queue.
   const quotaSignups = new Map<Quota["id"], number>();

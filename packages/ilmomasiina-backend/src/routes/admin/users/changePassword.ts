@@ -41,10 +41,7 @@ export default async function changePassword(
         .where(eq(userTable.id, existing.id));
 
       await request.logEvent(AuditEvent.CHANGE_PASSWORD, {
-        extra: {
-          id: existing.id,
-          email: existing.email,
-        },
+        extra: { id: existing.id, email: existing.email },
         transaction,
       });
     }

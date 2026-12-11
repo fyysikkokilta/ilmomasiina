@@ -2,9 +2,7 @@ import i18n, { ParseKeys, use } from "i18next";
 import LanguageDetector from "i18next-browser-languagedetector";
 import { initReactI18next } from "react-i18next";
 
-import { i18nResources } from "./locales";
-
-export const defaultNS = ["frontend", "public"] as const;
+import { defaultNS, i18nResources } from "./locales";
 
 export type KnownLanguage = keyof typeof i18nResources;
 export const knownLanguages = Object.keys(i18nResources).filter((lang): lang is KnownLanguage =>
