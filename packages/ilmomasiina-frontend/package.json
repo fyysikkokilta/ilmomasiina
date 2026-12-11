@@ -52,7 +52,7 @@
     "babel-plugin-react-compiler": "^1.0.0",
     "dotenv": "^18.0.10",
     "rimraf": "^6.1.4",
-    "sass": "^1.108.2",
+    "sass-embedded": "^1.108.2",
     "typescript": "~7.0.2",
     "vite": "^8.3.8",
     "vite-plugin-checker": "^1.0.0"
